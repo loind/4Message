@@ -45,7 +45,8 @@ open /tmp/4message-dev/4Message.app
 ```
 
 `release-electron.sh` build cả app và DMG rồi đẩy **DMG** lên Release — đó là asset duy
-nhất. `install-electron.sh` tải DMG về, mount, copy app sang `/Applications`, unmount.
+nhất. Chạy từ nhánh khác `main` thì release là **beta** (prerelease): `install-electron.sh`
+không tự cài nó, muốn thử thì chỉ tên tag: `./install-electron.sh electron-b<số build>`. `install-electron.sh` tải DMG về, mount, copy app sang `/Applications`, unmount.
 
 Máy dùng chỉ cần `gh` đã login — không cần `node`. Nếu có `node` thì
 `git pull && ./build-electron.sh` nhanh hơn và không phải tải 112 MB.

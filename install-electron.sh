@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Cài bản mới nhất từ GitHub Release. Chạy trên MÁY DÙNG, không cần node.
 #
-#   ./install-electron.sh
+#   ./install-electron.sh                  # bản chính thức mới nhất
+#   ./install-electron.sh electron-b87     # một bản cụ thể, kể cả beta (prerelease)
 set -euo pipefail
 
 APP_NAME=4Message
@@ -20,7 +21,7 @@ trap 'hdiutil detach "$MNT" -quiet 2>/dev/null || true; rm -rf "$TMP"' EXIT
 # Tải bằng gh, KHÔNG bằng browser: file browser tải bị gắn com.apple.quarantine nên
 # Gatekeeper chặn (bundle chỉ ad-hoc sign), phải xattr -dr mới mở được. gh chỉ gắn
 # com.apple.provenance — không phải cờ Gatekeeper. Đã kiểm chứng.
-gh release download --repo "$REPO" --pattern '*.dmg' --dir "$TMP"
+gh release download ${1:+"$1"} --repo "$REPO" --pattern '*.dmg' --dir "$TMP"
 DMG=$(ls "$TMP"/*.dmg | head -1)
 
 # -mountpoint vào thư mục tạm + -nobrowse: không đụng /Volumes nên không xung đột nếu đã

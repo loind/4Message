@@ -4,9 +4,13 @@ Mỗi bản phát hành là một GitHub Release `electron-b<số build>`, số 
 (`git rev-list --count HEAD`). `release-electron.sh` lấy mục trên cùng của file này làm
 release notes, nên **viết mục mới trước khi release**.
 
-## b85 — 2026-11-30
+## b87 — 2026-11-30 (beta, nhánh `feat/fanpage-inbox`)
 
 ### Thêm
+
+- **Phát hành beta từ nhánh khác `main`.** `release-electron.sh` gắn tag vào đúng commit đã
+  build (`--target`) và đánh dấu prerelease khi không ở `main`. `install-electron.sh` nhận tên
+  tag để cài một bản cụ thể: `./install-electron.sh electron-b87`.
 
 - **Kênh thứ 5: Fanpage.** Mở hộp thư Meta Business Suite (`business.facebook.com/latest/inbox/all/`)
   của fanpage trong cùng cửa sổ, dùng chung đăng nhập Messenger (partition `persist:fbmess`) nên

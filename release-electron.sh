@@ -26,6 +26,21 @@ BUILD=$(git rev-list --count HEAD)
 COMMIT=$(git rev-parse --short HEAD)
 TAG="electron-b$BUILD"
 
+# Tag phải trỏ đúng commit đã build. Thiếu --target thì gh gắn tag mới vào đầu nhánh mặc định
+# (main), nên release từ nhánh khác sẽ mang DMG của code này nhưng tag của code khác.
+# --target chỉ nhận commit đã có trên remote.
+[ -n "$(git branch -r --contains HEAD)" ] || { echo "commit $COMMIT chưa push — git push trước"; exit 1; }
+
+# Nhánh khác main = bản beta: đánh dấu prerelease để install-electron.sh (lấy release
+# "latest", vốn bỏ qua prerelease) không tự cài nó cho máy dùng.
+BRANCH=$(git branch --show-current)
+PRERELEASE=""
+TITLE="Electron build $BUILD"
+if [ "$BRANCH" != main ]; then
+  PRERELEASE="--prerelease"
+  TITLE="$TITLE (beta, $BRANCH)"
+fi
+
 if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
   echo "release $TAG đã có. Commit thêm rồi release lại — số build đi theo số commit."
   exit 1
@@ -45,7 +60,8 @@ CHANGES=$(awk '/^## /{n++} n==1' CHANGELOG.md)
 
 ELECTRON_VER=$(node -p "require('./electron/package.json').devDependencies.electron")
 gh release create "$TAG" "$APP_NAME-arm64.dmg" --repo "$REPO" \
-  --title "Electron build $BUILD" \
+  --target "$(git rev-parse HEAD)" $PRERELEASE \
+  --title "$TITLE" \
   --notes "commit \`$COMMIT\` · electron $ELECTRON_VER · arm64
 
 $CHANGES
