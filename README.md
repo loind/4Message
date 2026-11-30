@@ -157,6 +157,10 @@ disable chứ không im lặng bỏ qua.
 Trạng thái ở `prefs.json` trong thư mục session. File hỏng hoặc thiếu → về mặc định (bật
 tất cả), không crash.
 
+Máy đã có `prefs.json` từ bản cũ thì kênh mới **không tự bật** — Fanpage sau khi cập nhật sẽ
+không hiện tile cho tới khi bạn tick một lần trong menu **Kênh**. Đây là chủ ý: prefs chỉ
+bật/tắt trong danh sách kênh đang có, không tự thêm kênh mới vào lựa chọn của người dùng.
+
 ## Env
 
 | Biến | Tác dụng |

@@ -26,7 +26,7 @@ Không cần Xcode. Chỉ khi `Resources/AppIcon.icns` bị mất thì `build-el
 ./build-electron.sh          # chạy ở GỐC repo, không phải trong electron/
 ```
 
-Ra hai thứ ở gốc repo:
+Ra một thứ ở gốc repo:
 
 - `4Message.app` (230 MB) — chạy được ngay trên máy build
 
@@ -149,9 +149,10 @@ Exit code là cổng, không phải dòng log. Mọi probe đi qua `runProbe` n�
 `--probe` in ra số tile của rail, URL + title + trạng thái login của từng kênh, và hai case
 link policy (link ngoài phải ra browser, link surface phải giữ trong app). Tự thoát sau ~25s.
 
-`preview-rail.js` sinh 6 file `/tmp/rail-{light,dark}-{1,2,4}.png` từ chính `rail.html` —
-số kênh bật đổi được lúc chạy (menu Kênh) nên rail 1 và 2 tile là trạng thái thật, không chỉ
-4. Soi **cả hai** theme: bug rail chỉ hiện ở một theme đã xảy ra rồi (`docs/ui-discipline.md`).
+`preview-rail.js` sinh 8 file `/tmp/rail-{light,dark}-{1,2,4,5}.png` từ chính `rail.html` —
+số kênh bật đổi được lúc chạy (menu Kênh) nên rail 1, 2 và 4 tile là trạng thái thật, còn 5
+tile là trạng thái mặc định khi đủ kênh. Soi **cả hai** theme: bug rail chỉ hiện ở một theme
+đã xảy ra rồi (`docs/ui-discipline.md`).
 
 Icon menu bar sinh lại bằng `./node_modules/.bin/electron make-tray-icon.js`. Nó là
 **template image** (đen + alpha) nên macOS tự đảo màu theo menu bar sáng/tối — đặt màu cứng
@@ -245,11 +246,11 @@ electron/
   service-preload.js  bắt click link (giữ trong app hay mở browser) + bịt menu chuột phải
                       của trang khi trỏ vào ảnh
   selftest.js         cổng build — logic surface/unread, không cần GUI/mạng
-  preview-rail.js     render rail.html ra PNG, 1/2/4 tile × light/dark
+  preview-rail.js     render rail.html ra PNG, 1/2/4/5 tile × light/dark
   make-tray-icon.js   sinh tray.png + tray@2x.png (template image cho menu bar)
   tray.png            icon menu bar 20×20, đen + alpha. tray@2x.png cho Retina
   build-info.json     sinh lúc build, không commit
 ```
 
-`services.js` giữ giống `Services.swift` để hai bản so sánh được và để **bốn bẫy selector**
-không phải học lại — đọc comment đầu file trước khi sửa selector.
+`services.js` là bản chính, không còn mirror của bản Swift (bản Swift đã xoá, chỉ còn ở tag
+`swift-final`). **Bốn bẫy selector** đã mắc ghi ở comment đầu file — đọc trước khi sửa selector.
