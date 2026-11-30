@@ -43,6 +43,9 @@ Số liệu đo ngày 2026-11-30, bằng script tạm chạy trên bản sao coo
 | REQ-012 | FR | should | Menu app có mục "Fanpage" với phím tắt theo vị trí trong các kênh đang bật (`⌘5` khi bật đủ 5 kênh), menu **Kênh** có checkbox "Fanpage" bật/tắt được. | Thao tác giống bốn kênh cũ. `buildMenu()` gán phím theo thứ tự kênh đang bật, không theo slot cố định | Demonstration |
 | REQ-013 | FR | must | README có kênh Fanpage ở câu mô tả, ví dụ `FBMESS_SERVICES`, bảng phím tắt ghi `⌘1`–`⌘5` theo thứ tự kênh đang bật. Mục "Hạn chế đã biết" có hai dòng: số chưa đọc của Fanpage đọc từ DOM nên có thể hỏng khi Meta đổi giao diện; Business Suite tự mở cuộc hội thoại trên cùng khi trang tải. | README là thứ người dùng đọc. Hạn chế đã được chấp nhận phải được ghi lại | Inspection |
 | REQ-014 | NFR | must | `node electron/selftest.js` và `./docs-check.sh` vẫn xanh sau mọi phase. | Bốn kênh cũ không được đổi hành vi | Test |
+| REQ-015 | FR | should | `README.md` mục "Bật/tắt kênh" nói rõ: máy đã có `prefs.json` thì kênh mới (Fanpage) không tự bật, phải tick một lần trong menu **Kênh**. | Phát hiện #3 của audit r1: người dùng bản cũ không thấy tile Fanpage mà README không giải thích | Inspection |
+| REQ-016 | FR | could | `electron/preview-rail.js` vẽ được trạng thái đủ 5 kênh (gồm glyph Fanpage), và mô tả công cụ này trong `electron/README.md` khớp số trạng thái nó vẽ. | Phát hiện #2 của audit r1: công cụ soi rail không phủ trạng thái mặc định mới | Inspection |
+| REQ-017 | FR | could | `electron/README.md` không còn nhắc `Services.swift` như bản đang giữ đồng bộ, và câu "Ra hai thứ" khớp đúng danh sách đi sau nó. | Phát hiện #4 của audit r1: hai chỗ lệch có từ trước gói Fanpage | Inspection |
 
 ## Constraints & assumptions
 - Chỉ dùng web app chính thức, không dùng Graph API. Đây là nguyên tắc ghi ở README.

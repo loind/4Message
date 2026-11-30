@@ -50,6 +50,18 @@ node electron/selftest.js
 - **Depends on:** Phase 3
 - **Notes:** gate red now: EXIT=1. Phải chạy sau Phase 3 để README mô tả đúng cách badge đã làm. Demonstration REQ-012 do người dùng làm, cùng cách với Phase 3, và dùng chung app build và profile thật với Phase 3, nên không chạy song song với Phase 3.
 
+## Phase 6 - Dọn tài liệu và công cụ preview rail (audit r1)
+- **Requirements:** REQ-015, REQ-016, REQ-017
+- **Acceptance:**
+  - REQ-015: Inspection `README.md` mục "Bật/tắt kênh": có câu nói máy đã có `prefs.json` không tự bật kênh mới, cách bật là tick trong menu **Kênh**.
+  - REQ-016: Inspection `electron/preview-rail.js` có vẽ trạng thái 5 kênh; `electron/README.md` mô tả đúng số file/trạng thái công cụ sinh ra.
+  - REQ-017: Inspection `electron/README.md`: không còn câu "giữ giống `Services.swift`"; câu "Ra hai thứ" (hoặc câu thay thế) khớp danh sách đi sau.
+- **Gate:**
+  - `grep -q "không tự bật" README.md`
+  - `! grep -q "Services.swift" electron/README.md`
+- **Depends on:** Phase 5
+- **Notes:** thêm sau audit r1 theo quyết định người dùng ngày 2026-11-30 ("làm luôn"). gate red now: cả hai lệnh EXIT=1. Phase 5 (fix REQ-010) do orchestrator thêm từ phát hiện #1, không ghi ở đây vì REQ-010 đã thuộc Phase 3.
+
 ## Kết quả build
 
 Ghi ngày 2026-11-30. Cả bốn phase đã đóng trên bảng `.prime/orchestrator/board.json`; build 80, commit `1147630`, nhánh `feat/fanpage-inbox`. Phase 3 đóng ở vòng 2 sau Demonstration của người dùng. Các điểm bản build lệch thiết kế (hàm `titleUnread`, D6 không kích hoạt…) ghi ở mục **Thay đổi khi build** của `design.md`. Gate của gói (`node electron/selftest.js`, `./docs-check.sh`) xanh ở trạng thái cuối.
