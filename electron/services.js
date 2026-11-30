@@ -89,6 +89,22 @@ const SERVICES = [
     // Zalo Web chỉ có chat, không có feed/marketplace để tách khỏi chrome.
     hideRules: [],
   },
+  {
+    id: 'fanpage',
+    title: 'Fanpage',
+    // Hộp thư Meta Business Suite. Trang tự chọn page qua ?asset_id rồi tự chuyển sang
+    // /latest/inbox/all/ — không cần cấu hình page nào.
+    url: 'https://business.facebook.com/latest/inbox/all/',
+    tint: '#31a24c',
+    // Prefix là /latest chứ không chỉ /latest/inbox: Bài viết, Planner… vẫn là mục trong
+    // app, đẩy ra browser là mất đường về. Host khớp CHÍNH XÁC business.facebook.com chứ
+    // không dùng facebook.com: link "View profile" của khách nằm ở www.facebook.com và phải
+    // mở bằng browser — đúng lỗi kênh Messenger từng mắc.
+    surface: [{ host: 'business.facebook.com', pathPrefix: '/latest' }],
+    // Cố tình rỗng: chưa đo selector nào của Business Suite, mà ẩn sai tệ hơn không ẩn
+    // (docs/ui-discipline.md). Muốn ẩn menu thì phải soi DOM thật trước.
+    hideRules: [],
+  },
 ]
 
 /** Host được phép LOAD (hợp của mọi service + CDN + domain login). Rộng hơn `surface`. */

@@ -6,6 +6,7 @@ const { isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread
 const messenger = SERVICES.find(s => s.id === 'messenger')
 const threads = SERVICES.find(s => s.id === 'threads')
 const zalo = SERVICES.find(s => s.id === 'zalo')
+const fanpage = SERVICES.find(s => s.id === 'fanpage')
 
 // pathPrefix gắn với host: facebook.com chỉ /messages là chat, messenger.com cả domain.
 assert.ok(isSurface('https://www.facebook.com/messages/t/123', messenger))
@@ -33,6 +34,29 @@ assert.ok(!isSurface('https://zalo.me/abc', zalo))
 assert.ok(!isSurface('https://chat.zalo.me.evil.com/', zalo))
 assert.ok(!isSurface('https://chat.zalo.me/', messenger))
 assert.strictEqual(zalo.hideRules.length, 0)
+
+// Fanpage = hộp thư Meta Business Suite của fanpage. Đứng cuối để Cmd+1..4 của bốn kênh
+// cũ không đổi khi Fanpage tắt.
+assert.ok(fanpage, 'thiếu kênh fanpage')
+assert.strictEqual(fanpage.id, 'fanpage')
+assert.strictEqual(fanpage.title, 'Fanpage')
+assert.strictEqual(fanpage.url, 'https://business.facebook.com/latest/inbox/all/')
+assert.strictEqual(fanpage.hideRules.length, 0)
+assert.deepStrictEqual(SERVICES.slice(-2).map(s => s.id), ['zalo', 'fanpage'])
+// Prefix là /latest chứ không chỉ /latest/inbox: Bài viết, Planner là mục trong app, đẩy
+// ra browser là mất đường về.
+assert.ok(isSurface('https://business.facebook.com/latest/inbox/all/?asset_id=1', fanpage))
+assert.ok(isSurface('https://business.facebook.com/latest/posts', fanpage))
+assert.ok(isSurface('https://business.facebook.com/latest', fanpage))
+// Prefix phải khớp trọn segment, không thì /latestfake lọt.
+assert.ok(!isSurface('https://business.facebook.com/latestfake', fanpage))
+// Host giả dạng: `includes()` sẽ lọt, `endsWith('.' + domain)` thì không.
+assert.ok(!isSurface('https://business.facebook.com.evil.com/latest/', fanpage))
+// Link "View profile" của khách là www.facebook.com — phải mở bằng browser, không giữ
+// trong app (đúng lỗi kênh Messenger từng mắc).
+assert.ok(!isSurface('https://www.facebook.com/some.page', fanpage))
+// Luật link của Messenger không được nới: hộp thư Business Suite không phải surface của nó.
+assert.ok(!isSurface('https://business.facebook.com/latest/inbox/all/', messenger))
 
 // isInternal rộng hơn isSurface — luồng login redirect qua nhiều domain của Meta.
 assert.ok(isInternal('https://static.xx.fbcdn.net/x.js'))
