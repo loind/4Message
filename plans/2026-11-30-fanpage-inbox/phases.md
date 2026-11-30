@@ -49,3 +49,7 @@ node electron/selftest.js
 - **Gate:** `grep -q "business.facebook.com" README.md`
 - **Depends on:** Phase 3
 - **Notes:** gate red now: EXIT=1. Phải chạy sau Phase 3 để README mô tả đúng cách badge đã làm. Demonstration REQ-012 do người dùng làm, cùng cách với Phase 3, và dùng chung app build và profile thật với Phase 3, nên không chạy song song với Phase 3.
+
+## Kết quả build
+
+Ghi ngày 2026-11-30. Cả bốn phase đã đóng trên bảng `.prime/orchestrator/board.json`; build 80, commit `1147630`, nhánh `feat/fanpage-inbox`. Phase 3 đóng ở vòng 2 sau Demonstration của người dùng. Các điểm bản build lệch thiết kế (hàm `titleUnread`, D6 không kích hoạt…) ghi ở mục **Thay đổi khi build** của `design.md`. Gate của gói (`node electron/selftest.js`, `./docs-check.sh`) xanh ở trạng thái cuối.

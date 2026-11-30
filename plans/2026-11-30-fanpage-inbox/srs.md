@@ -50,4 +50,5 @@ Số liệu đo ngày 2026-11-30, bằng script tạm chạy trên bản sao coo
 - Chỉ có 1 fanpage. Người xác nhận: người dùng.
 - `business.facebook.com` đã nằm trong `INTERNAL_HOSTS` qua `facebook.com`, nên được tải trong app và được cấp quyền `notifications`/`media`. Đã kiểm bằng cách đọc `isInternal` và handler quyền trong `main.js`.
 - **Giả định chưa có người xác nhận (rủi ro):** tab `messenger` hiện `N new` trong `[role="status"]` khi có tin nhắn chưa đọc, giống tab `facebook`. Phase 3 kiểm bằng Demonstration.
+  - **Đã trả lời 2026-11-30:** đạt. Người dùng làm Demonstration Phase 3 trên build thật và xác nhận tab Messenger hiện `N new` khi có tin chưa đọc. Người xác nhận: người dùng. Giả định giữ nguyên làm lịch sử; badge đếm cả tin nhắn Messenger lẫn bình luận Facebook như REQ-005.
 - **Giả định chưa có người xác nhận (rủi ro):** `N new` đếm số mục chưa xem trong tab, không đếm số tin. Nếu sai, số trên Dock vẫn khác 0 khi có tin, nên vẫn đạt mục tiêu "biết có khách đang chờ".

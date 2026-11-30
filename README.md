@@ -258,7 +258,9 @@ False positive thì thêm regex vào `tools/pii-allow.txt` — mỗi dòng ở �
 
 ## Icon
 
-Bong bóng chat + **4 chấm 2×2** = 4 kênh. Thiết kế gốc — không dùng logo Messenger của Meta
+Bong bóng chat + **4 chấm 2×2** = 4 kênh. Đó là thiết kế gốc lúc app có 4 kênh; kênh Fanpage
+(thứ 5) chưa có chấm riêng và icon chưa được vẽ lại — nằm ngoài phạm vi của gói
+`plans/2026-11-30-fanpage-inbox/` (xem `prd.md`, Out of scope). Icon là thiết kế riêng: không dùng logo Messenger của Meta
 (trademark), không dùng SF Symbols (license cấm dùng làm app icon).
 
 - `tools/make-icon.swift` → `Resources/AppIcon.icns` (app icon, full màu)
@@ -281,6 +283,8 @@ Chi tiết quyết định: `plans/2026-08-06-icon-4-dots/design.md`.
 4. **`--probe-toggle` FAIL 1 assert**: `process kênh đã tắt còn sống: ["zalo"]`. Process
    renderer của Zalo không chết sau `webContents.close()`. Lỗi có sẵn, đã kiểm chứng độc lập
    với tính năng ảnh (bỏ `zalo` khỏi `FBMESS_SERVICES` thì PASS). Chưa sửa.
+   Quan sát 2026-11-30: chạy `--probe-toggle` hai lần trên build 80 (5 kênh) thì không thấy
+   lỗi này tái hiện. Hai lần chạy chưa đủ để kết luận lỗi đã hết, nên hạn chế vẫn giữ.
 5. **Notification khi app ẩn lâu chưa xác minh trên máy dùng thật.** Quyền đã gate theo
    origin; nếu vỡ thì log `quyền BỊ TỪ CHỐI:` sẽ chỉ ra lý do.
 6. `⌘⇧M` có thể trùng hotkey app khác.

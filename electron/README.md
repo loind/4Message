@@ -1,6 +1,6 @@
 # 4Message — hướng dẫn build
 
-Messenger, Instagram DM, Threads và Zalo trong một cửa sổ,
+Messenger, Instagram DM, Threads, Zalo và Fanpage (hộp thư Meta Business Suite) trong một cửa sổ,
 rail chọn kênh, ẩn chrome không liên quan tới chat, link ngoài surface mở browser, tray
 resident, ⌘⇧M bật/tắt cửa sổ, badge unread ở Dock + menu bar.
 
@@ -174,7 +174,7 @@ desktop trống, không soi bằng mắt được.
 
 | Thao tác | Kết quả |
 | --- | --- |
-| Click tile trên rail / ⌘1–⌘4 | Đổi kênh |
+| Click tile trên rail / ⌘1–⌘5 | Đổi kênh. Số theo thứ tự kênh đang bật: tắt một kênh thì các kênh sau nó đổi phím |
 | `⌘0` | Ẩn/hiện cột kênh. Nhớ qua lần chạy sau |
 | Menu **Kênh** | Bật/tắt từng kênh. Tắt là hủy view — **kênh tắt không báo tin nữa** |
 | `⌘⇧M` | Hiện/ẩn cửa sổ (global) |
@@ -184,7 +184,7 @@ desktop trống, không soi bằng mắt được.
 | `⌘W` / nút đóng | **Ẩn** cửa sổ, app vẫn chạy → lần sau mở tức thì |
 | `⌘Q` | Thoát thật |
 | Chuột phải vào ảnh | **Copy ảnh** / **Lưu ảnh…** (Save panel, mặc định `~/Downloads`) |
-| Badge Dock + số cạnh icon menu bar | Tổng tin chưa đọc của các kênh đang bật |
+| Badge Dock + số cạnh icon menu bar | Tổng tin chưa đọc của các kênh đang bật. Bốn kênh đầu đọc từ title; Fanpage đọc DOM (xem **Badge Fanpage**) |
 
 ## Session
 
@@ -200,7 +200,7 @@ Menu **Kênh** (thanh menu trên) và menu tray đều bật/tắt được từ
 `webContents.close()` — process renderer của nó chết, RAM trả về OS. Đánh đổi: **kênh tắt
 không báo tin nữa** và bật lại phải load lại.
 
-Vì vậy ⌘0 tách rời: nó chỉ ẩn cột, cả 4 kênh vẫn sống và vẫn báo tin.
+Vì vậy ⌘0 tách rời: nó chỉ ẩn cột, cả 5 kênh vẫn sống và vẫn báo tin.
 
 Không cho tắt kênh cuối cùng — cửa sổ rỗng không có đường thoát bằng chuột. Menu item bị
 disable, không im lặng bỏ qua.
@@ -212,13 +212,33 @@ prefs chỉ bật/tắt trong đó.
 Kiểm bằng `--probe-toggle` và `--probe-prefs` — xem mục **Kiểm tra** ở trên, kèm ràng buộc
 thứ tự chạy.
 
+## Badge Fanpage
+
+Title của Business Suite luôn là `Meta Business Suite`, không mang số, nên kênh `fanpage` có
+`unreadRule: 'bizInbox'` và đọc DOM:
+
+- `main.js` poll 5 giây (`setInterval` + `executeJavaScript`) trong `makeServiceView`, kể cả
+  khi view bị ẩn. Đoạn JS chỉ trả `pathname` của tab hộp thư và text `[role="status"]` của
+  nó, không đọc nội dung tin hay tên khách, không ghi log. Interval bị `clearInterval` ở
+  `wc.on('destroyed')` khi tắt kênh.
+- `bizInboxUnread(snapshot, prev)` cộng số đứng đầu status của hai tab `messenger` và
+  `facebook` (`"2 new "` → 2). Instagram và WhatsApp không được đếm. Không thấy tab nào
+  (đang ở Bài viết, Quảng cáo…) thì giữ `prev`, không về 0.
+- `titleUnread(service, title, prev)` quyết định nhánh `page-title-updated`: kênh `bizInbox`
+  chỉ giữ `prev`, nếu không mỗi lần title đổi là badge Fanpage về null. Hàm này nằm trong
+  `services.js` để `selftest.js` kiểm được bẫy đó.
+
+Fanpage dùng chung partition `persist:fbmess` với Messenger nên không phải đăng nhập lần hai.
+`prefs.json` có sẵn từ trước không tự bật kênh mới: bật Fanpage một lần trong menu **Kênh**.
+
 ## File
 
 ```
 electron/
   main.js             process chính: window, rail, view mỗi kênh, tray, menu, link policy
   prefs.js            đọc/ghi prefs.json (kênh nào bật, rail có ẩn tay)
-  services.js         nguồn duy nhất định nghĩa kênh — url, surface, hideRules
+  services.js         nguồn duy nhất định nghĩa kênh — url, surface, hideRules, và các hàm đếm
+                      chưa đọc thuần (unreadFromTitle, messengerUnread, bizInboxUnread, titleUnread)
   image-menu.js       luật menu chuột phải trên ảnh — dựng hay không, lưu được không, tên file
   rail.html           rail: tile màu bệt + glyph SVG đơn sắc
   rail-preload.js     bridge click tile → main

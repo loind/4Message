@@ -31,3 +31,4 @@ Fanpage vừa bắt đầu dùng để chăm sóc khách hàng. Hiện tại tin
 
 ## Open questions
 - Tab Messenger trong hộp thư có hiện `N new` khi có tin nhắn chưa đọc hay không: mới quan sát được trên tab "Facebook comments". Người trả lời: người dùng, bằng bước Demonstration ở Phase 3 với một tin chưa đọc thật.
+  - **Đã trả lời 2026-11-30:** có, tab Messenger hiện `N new` khi có tin chưa đọc. Người xác nhận: người dùng, qua Demonstration Phase 3. Badge đếm cả tin nhắn Messenger và bình luận Facebook.

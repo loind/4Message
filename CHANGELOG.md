@@ -4,6 +4,38 @@ Mỗi bản phát hành là một GitHub Release `electron-b<số build>`, số 
 (`git rev-list --count HEAD`). `release-electron.sh` lấy mục trên cùng của file này làm
 release notes, nên **viết mục mới trước khi release**.
 
+## b81 — 2026-11-30
+
+### Thêm
+
+- **Kênh thứ 5: Fanpage.** Mở hộp thư Meta Business Suite (`business.facebook.com/latest/inbox/all/`)
+  của fanpage trong cùng cửa sổ, dùng chung đăng nhập Messenger (partition `persist:fbmess`) nên
+  không phải đăng nhập lần hai. Phím tắt theo thứ tự kênh đang bật, nên `⌘1`–`⌘4` của bốn kênh
+  cũ giữ nguyên khi bật đủ 5 kênh. Mục Fanpage xếp cuối, sau Zalo.
+
+  Link trong `/latest` (Bài viết, Planner…) ở lại trong app. Link ra ngoài, như "View profile"
+  của khách trên `www.facebook.com`, mở bằng trình duyệt. Host khớp chính xác
+  `business.facebook.com`, nên `business.facebook.com.evil.com` và `/latestfake` không lọt.
+
+- **Số chưa đọc của Fanpage lên Dock và menu bar.** Title của Business Suite luôn là
+  `Meta Business Suite`, không mang số (đo 2026-11-30), nên app đọc DOM: mỗi 5 giây `main.js`
+  lấy text `[role="status"]` của tab Messenger và tab Facebook comments trong hộp thư rồi cộng
+  lại (hàm thuần `bizInboxUnread`). Instagram và WhatsApp không được đếm. Rời khỏi hộp thư sang
+  Bài viết hay Quảng cáo thì tab biến mất và badge giữ số cũ, không về 0. Đoạn JS chỉ trả
+  `pathname` và text status, không đọc nội dung tin và không ghi log.
+
+  Người dùng đã kiểm trên máy thật: tab Messenger hiện `N new` khi có tin chưa đọc, và badge
+  cập nhật cả khi đang xem kênh khác hoặc cửa sổ ẩn, nên không cần `backgroundThrottling: false`.
+
+### Ghi chú
+
+- **Máy đã có `prefs.json` phải bật Fanpage một lần** trong menu **Kênh**: kênh mới không tự bật.
+- Hạn chế mới (README, mục **Hạn chế đã biết**, số 8 và 9): số của Fanpage đọc từ DOM nên có thể
+  sai hoặc đứng im khi Meta đổi giao diện; Business Suite tự mở cuộc hội thoại trên cùng khi
+  trang tải, tin đó coi như đã đọc và không vào badge.
+- Icon chưa vẽ lại: bốn chấm 2×2 vẫn là thiết kế gốc lúc 4 kênh.
+- Gói thiết kế và các chỗ build lệch thiết kế: `plans/2026-11-30-fanpage-inbox/`.
+
 ## b75 — 2026-10-10
 
 ### Thêm

@@ -98,3 +98,17 @@ Luật của `bizInboxUnread` trên snapshot:
 - **`prefs.json` hiện có tắt sẵn kênh mới** (`resolveEnabled` chỉ bật id có trong danh sách). Đã quyết không migrate (Agent's calls). Nếu quên điều này, Demonstration ở Phase 3 sẽ tưởng là kênh không xuất hiện.
 - **Probe dùng `userData` thật** (`--probe-image`) khoá profile nếu app đang chạy. Demonstration cần thoát bản đang chạy trước.
 - Mỗi test hiện có map vào requirement: các case `selftest.js` của bốn kênh cũ ↔ REQ-014. Các mode `--probe*` trong `main.js` không phải gate của gói này, vì chúng cần GUI session và `--probe-toggle` đã đỏ sẵn.
+
+## Thay đổi khi build
+
+Ghi ngày 2026-11-30, sau khi build 80 (commit `1147630`) đã deploy và verify. Các phần trên giữ nguyên như lúc thiết kế; mục này ghi chỗ bản build khác gói và lý do.
+
+- **Thêm hàm thuần `titleUnread(service, title, prev)` trong `services.js`** (không có trong thiết kế, và `services.js` ở sơ đồ container chỉ liệt kê `bizInboxUnread`). Thiết kế chỉ nói "kênh `bizInbox` bỏ qua nhánh `page-title-updated`". Bản build tách quyết định đó ra khỏi `main.js`: `page-title-updated` luôn gọi `titleUnread`, và với `unreadRule: 'bizInbox'` hàm này trả `prev`. Lý do: bẫy "title tĩnh `Meta Business Suite` đi qua `unreadFromTitle` thành `null`, badge về 0 mỗi lần title đổi" chỉ nằm trong `main.js` thì `selftest.js` không kiểm được. Giờ `selftest.js` có assert cho `fanpage` (giữ `prev`) và cho các kênh cũ (luật title không đổi, REQ-014). Hệ quả: `main.js` không còn rẽ nhánh `unreadRule === 'facebook'`; `titleUnread` là nơi duy nhất.
+- **D6 không kích hoạt.** Demonstration của người dùng cho thấy badge vẫn cập nhật khi đang xem kênh khác và khi cửa sổ ẩn. Không đặt `backgroundThrottling: false`, không chạy `./measure.sh` cho Fanpage, CPU nền không đổi.
+- **Interval huỷ ở `wc.on('destroyed')`.** Thiết kế chỉ ghi "huỷ khi view bị đóng". Bản build gắn `clearInterval` vào sự kiện `destroyed` của `webContents`, nơi tắt kênh (`webContents.close()`) đi qua.
+- **Lỗi `executeJavaScript` giữ `prev` bằng `try/catch` ở nơi gọi** (khi trang đang điều hướng hoặc view vừa đóng). Không truyền `null` vào `bizInboxUnread`, vì `null` ở đó nghĩa là "đã đọc hết" chứ không phải "chưa biết".
+- **Selector snapshot là `a[href^="/latest/inbox/"]`**, khớp phần Containers của thiết kế. Câu D1 ghi `a[href*="/latest/inbox/<kênh>"]` chỉ là mô tả cách bám theo `href`; việc lọc đúng hai tab nằm ở `bizInboxUnread` (so khớp chính xác `pathname`).
+- **Glyph Fanpage:** hình cửa hàng (mái hiên + ô cửa sổ và cửa ra vào khoét bằng `evenodd`), tô đặc một màu. Ghi chú bàn giao Phase 1: glyph chưa được xem bằng mắt ở nhiều cỡ; nó nằm trong `rail.html`.
+- **Ngoài thiết kế, đã làm:** README có thêm đoạn chạy thử khi repo nằm trên ổ disk image có cờ `quarantine` (Gatekeeper chặn `4Message.app` chạy thẳng từ repo; phải `ditto` sang ổ thường rồi gỡ `xattr`). Phát hiện khi build, không thuộc yêu cầu nào của gói.
+- **Chưa làm, đúng như Out of scope:** icon chưa vẽ lại (bốn chấm 2×2); `prefs.json` có sẵn không tự bật Fanpage.
+- **`--probe-toggle`:** hai lần chạy của verifier trên build 80 không thấy lỗi Zalo mà "Design problems" nhắc là đang FAIL sẵn. README vẫn giữ hạn chế số 4, chỉ thêm một câu quan sát có ngày. Interval huỷ đúng vẫn được kiểm bằng đọc code (Inspection REQ-010), không dựa vào probe.
