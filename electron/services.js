@@ -101,6 +101,10 @@ const SERVICES = [
     // không dùng facebook.com: link "View profile" của khách nằm ở www.facebook.com và phải
     // mở bằng browser — đúng lỗi kênh Messenger từng mắc.
     surface: [{ host: 'business.facebook.com', pathPrefix: '/latest' }],
+    // Title của Business Suite luôn là "Meta Business Suite", không mang số (đo 2026-11-30),
+    // nên badge phải đọc DOM theo luật riêng — bizInboxUnread(). Phase 3 cho main.js bỏ qua
+    // nhánh page-title-updated khi thấy cờ này, nếu không mỗi lần title đổi là badge về null.
+    unreadRule: 'bizInbox',
     // Cố tình rỗng: chưa đo selector nào của Business Suite, mà ẩn sai tệ hơn không ẩn
     // (docs/ui-discipline.md). Muốn ẩn menu thì phải soi DOM thật trước.
     hideRules: [],
@@ -208,6 +212,43 @@ function messengerUnread (title, prev) {
   return total
 }
 
+// Hai tab hộp thư Business Suite được đếm: tin nhắn Messenger + bình luận Facebook. Instagram
+// và WhatsApp (wec) ngoài phạm vi người dùng chọn — cộng vào là số trên Dock nói về kênh họ
+// không mở. So khớp CHÍNH XÁC pathname (sau khi bỏ `/` cuối), không theo prefix: link hội
+// thoại `/latest/inbox/messenger/123` không phải tab.
+const BIZ_TABS = ['/latest/inbox/messenger', '/latest/inbox/facebook']
+
+/** Con số đứng đầu status của tab: `"2 new "` → 2, `"9+ new"` → 9, `"new"` → 0. */
+function statusCount (status) {
+  const m = /^\d+/.exec(status || '')
+  return m ? Number(m[0]) : 0
+}
+
+/**
+ * Số chưa đọc của hộp thư Business Suite, từ snapshot tab do main.js đọc qua
+ * executeJavaScript: `[{ path: '/latest/inbox/facebook', status: '1 new ' }, …]`.
+ *
+ * Không có tab hộp thư nghĩa là "chưa biết", không phải "đã đọc hết": người dùng sang mục
+ * Bài viết/Quảng cáo thì tab biến mất, trả null ở đó là badge chớp về 0 trong khi tin vẫn
+ * còn. Giữ `prev`, cùng luật với title nhấp nháy của messengerUnread.
+ *
+ * @param {{path: string, status: string}[]} snapshot
+ * @param {string|null} prev giá trị badge đang giữ, dùng khi snapshot không có tab nào
+ */
+function bizInboxUnread (snapshot, prev) {
+  // Lấy max theo path: thanh tab có thể render hai bản, cộng là nhân đôi số trên Dock.
+  const perTab = new Map()
+  for (const tab of snapshot) {
+    const path = (tab.path || '').replace(/\/$/, '')
+    if (!BIZ_TABS.includes(path)) continue
+    perTab.set(path, Math.max(perTab.get(path) || 0, statusCount(tab.status)))
+  }
+  if (!perTab.size) return prev ?? null
+  const total = [...perTab.values()].reduce((a, b) => a + b, 0)
+  // 0 phải là null: chuỗi '0' vẽ badge 0 trên Dock.
+  return total ? String(total) : null
+}
+
 /**
  * Kênh nào đang bật. `universe` là danh sách khả dụng (từ FBMESS_SERVICES); prefs chỉ
  * bật/tắt TRONG đó.
@@ -229,4 +270,4 @@ function railVisible (enabledCount, collapsed) {
   return enabledCount > 1 && !collapsed
 }
 
-module.exports = { SERVICES, INTERNAL_HOSTS, isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, resolveEnabled, railVisible }
+module.exports = { SERVICES, INTERNAL_HOSTS, isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, bizInboxUnread, resolveEnabled, railVisible }

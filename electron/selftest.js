@@ -1,7 +1,7 @@
 // Check logic thuần, không cần GUI/mạng/login — build-electron.sh gọi làm cổng build.
 // Chỉ giữ những case đã từng sai thật, không test getter.
 const assert = require('assert')
-const { isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, SERVICES } = require('./services')
+const { isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, bizInboxUnread, SERVICES } = require('./services')
 
 const messenger = SERVICES.find(s => s.id === 'messenger')
 const threads = SERVICES.find(s => s.id === 'threads')
@@ -91,6 +91,40 @@ assert.strictEqual(messengerUnread('Messenger', '2'), null)
 // prev chưa có gì thì flash cũng không dựng badge từ hư không.
 assert.strictEqual(messengerUnread('Minh messaged you', null), null)
 assert.strictEqual(messengerUnread('(9+) Messenger | Facebook', null), '9+')
+
+// --- Hộp thư Business Suite (kênh Fanpage). Định dạng status giữ đúng như đã đo:
+// `"1 new "` có dấu cách cuối, `"9+ new"` có dấu `+`. Không có PII, chỉ có số.
+const tab = (path, status) => ({ path, status })
+assert.strictEqual(typeof bizInboxUnread, 'function')
+assert.strictEqual(fanpage.unreadRule, 'bizInbox')
+// Chỉ đếm tin nhắn Messenger + bình luận Facebook. Instagram/WhatsApp ngoài phạm vi đếm —
+// cộng nhầm là số trên Dock nói về kênh người dùng không mở.
+assert.strictEqual(bizInboxUnread([
+  tab('/latest/inbox/messenger', '2 new '),
+  tab('/latest/inbox/facebook', '1 new '),
+  tab('/latest/inbox/instagram_direct', '5 new'),
+  tab('/latest/inbox/instagram', '5 new'),
+  tab('/latest/inbox/wec', '5 new'),
+  tab('/latest/inbox/all', '5 new'),
+], null), '3')
+// Cả hai tab không có tin mới thì badge phải tắt, không phải hiện 0.
+assert.strictEqual(bizInboxUnread([tab('/latest/inbox/messenger', ''), tab('/latest/inbox/facebook', '')], '3'), null)
+// Không có tab hộp thư = "chưa biết", không phải "đã đọc hết" — người dùng sang mục Bài
+// viết thì tab biến mất, đặt về null là badge nhấp nháy về 0 trong khi tin vẫn còn (D3).
+assert.strictEqual(bizInboxUnread([], '4'), '4')
+assert.strictEqual(bizInboxUnread([tab('/latest/inbox/instagram_direct', '5 new')], '4'), '4')
+// prev chưa có gì thì thiếu tab cũng không dựng badge từ hư không.
+assert.strictEqual(bizInboxUnread([], undefined), null)
+// Tab không có tin mới thì status rỗng; status lạ không được ném lỗi, tính là 0.
+assert.strictEqual(bizInboxUnread([tab('/latest/inbox/messenger', 'new'), tab('/latest/inbox/facebook', 'abc')], null), null)
+assert.strictEqual(bizInboxUnread([tab('/latest/inbox/messenger', '3 new'), tab('/latest/inbox/facebook', '')], null), '3')
+// So khớp CHÍNH XÁC sau khi bỏ `/` cuối: `/messenger/123` là link hội thoại, không phải tab.
+assert.strictEqual(bizInboxUnread([tab('/latest/inbox/messenger/123', '7 new')], null), null)
+assert.strictEqual(bizInboxUnread([tab('/latest/inbox/facebook/', '2 new')], '4'), '2')
+// Thanh tab có thể render hai bản: lấy max, cộng là nhân đôi số trên Dock.
+assert.strictEqual(bizInboxUnread([tab('/latest/inbox/messenger', '2 new '), tab('/latest/inbox/messenger', '1 new ')], null), '2')
+// `9+` là trần hiển thị của trang, không phải chuỗi để Number() ra NaN.
+assert.strictEqual(bizInboxUnread([tab('/latest/inbox/facebook', '9+ new')], null), '9')
 
 assert.deepStrictEqual(resolveServices('threads,messenger').map(s => s.id), ['threads', 'messenger'])
 assert.deepStrictEqual(resolveServices('nope').map(s => s.id), SERVICES.map(s => s.id))
