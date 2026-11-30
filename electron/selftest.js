@@ -1,9 +1,10 @@
 // Check logic thuần, không cần GUI/mạng/login — build-electron.sh gọi làm cổng build.
 // Chỉ giữ những case đã từng sai thật, không test getter.
 const assert = require('assert')
-const { isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, bizInboxUnread, SERVICES } = require('./services')
+const { isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, bizInboxUnread, titleUnread, SERVICES } = require('./services')
 
 const messenger = SERVICES.find(s => s.id === 'messenger')
+const instagram = SERVICES.find(s => s.id === 'instagram')
 const threads = SERVICES.find(s => s.id === 'threads')
 const zalo = SERVICES.find(s => s.id === 'zalo')
 const fanpage = SERVICES.find(s => s.id === 'fanpage')
@@ -125,6 +126,17 @@ assert.strictEqual(bizInboxUnread([tab('/latest/inbox/facebook/', '2 new')], '4'
 assert.strictEqual(bizInboxUnread([tab('/latest/inbox/messenger', '2 new '), tab('/latest/inbox/messenger', '1 new ')], null), '2')
 // `9+` là trần hiển thị của trang, không phải chuỗi để Number() ra NaN.
 assert.strictEqual(bizInboxUnread([tab('/latest/inbox/facebook', '9+ new')], null), '9')
+
+// --- Định tuyến badge từ page-title-updated. Title của Business Suite luôn là "Meta
+// Business Suite", không mang số: đọc nó là xoá badge mỗi lần title đổi dù tin vẫn còn, nên
+// kênh này phải giữ prev. Luật cũ của ba kênh kia không được đổi (REQ-014).
+assert.strictEqual(titleUnread(fanpage, 'Meta Business Suite', '2'), '2')
+assert.strictEqual(titleUnread(fanpage, 'Meta Business Suite', null), null)
+assert.strictEqual(titleUnread(messenger, '(3) Messenger | Facebook', null), '3')
+assert.strictEqual(titleUnread(messenger, 'Minh messaged you', '2'), '2')
+assert.strictEqual(titleUnread(messenger, 'Messenger | Facebook', '2'), null)
+assert.strictEqual(titleUnread(instagram, '(5) • Instagram', null), '5')
+assert.strictEqual(titleUnread(threads, 'Threads', '3'), null)
 
 assert.deepStrictEqual(resolveServices('threads,messenger').map(s => s.id), ['threads', 'messenger'])
 assert.deepStrictEqual(resolveServices('nope').map(s => s.id), SERVICES.map(s => s.id))

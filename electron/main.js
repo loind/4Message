@@ -12,7 +12,7 @@ const {
 const path = require('path')
 const fs = require('fs')
 const {
-  SERVICES, isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread,
+  SERVICES, isInternal, isSurface, resolveServices, bizInboxUnread, titleUnread,
   resolveEnabled, railVisible,
 } = require('./services')
 const {
@@ -309,12 +309,43 @@ function makeServiceView (service) {
   wc.on('page-title-updated', (_e, title) => {
     const rt = runtimes.find(r => r.view === view)
     if (!rt) return
-    rt.unread = service.unreadRule === 'facebook'
-      ? messengerUnread(title, rt.unread)
-      : unreadFromTitle(title)
+    // Title của Business Suite không mang số: titleUnread giữ prev cho kênh bizInbox, nên
+    // nhánh này không bao giờ xoá badge của Fanpage. Giá trị thật do vòng poll bên dưới đọc.
+    rt.unread = titleUnread(service, title, rt.unread)
     pushRailState()
     updateBadge()
   })
+
+  // Badge hộp thư Business Suite: title không mang số nên phải đọc DOM. Poll 5 giây từ main
+  // thay vì MutationObserver trong preload, để luật đếm nằm ở hàm thuần test được. Chạy cả
+  // khi view bị ẩn: Dock phải báo tin dù đang xem kênh khác.
+  if (service.unreadRule === 'bizInbox') {
+    const timer = setInterval(async () => {
+      const rt = runtimes.find(r => r.view === view)
+      if (!rt) return
+      try {
+        // Chỉ trả pathname của tab và text [role="status"] — không đọc nội dung tin, tên
+        // khách hay asset_id, và không ghi log (REQ-010). executeJavaScript trả mảng object
+        // thuần, không cần JSON.stringify trong trang.
+        const snapshot = await wc.executeJavaScript(`[
+          ...document.querySelectorAll('a[href^="/latest/inbox/"]')
+        ].map(a => ({
+          path: new URL(a.href).pathname,
+          status: (a.querySelector('[role="status"]')?.textContent) || '',
+        }))`)
+        const next = bizInboxUnread(snapshot, rt.unread)
+        if (next === rt.unread) return
+        rt.unread = next
+        pushRailState()
+        updateBadge()
+      } catch {
+        // Trang đang điều hướng hoặc view vừa đóng: executeJavaScript ném. Giữ prev — truyền
+        // null vào bizInboxUnread là tự biến "chưa biết" thành "đã đọc hết".
+      }
+    }, 5000)
+    // Tắt kênh gọi webContents.close(); interval còn sống sẽ gọi vào webContents đã chết.
+    wc.on('destroyed', () => clearInterval(timer))
+  }
 
   wc.on('did-finish-load', async () => {
     if (keepChrome || !service.hideRules.length) return

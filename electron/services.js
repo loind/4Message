@@ -102,8 +102,8 @@ const SERVICES = [
     // mở bằng browser — đúng lỗi kênh Messenger từng mắc.
     surface: [{ host: 'business.facebook.com', pathPrefix: '/latest' }],
     // Title của Business Suite luôn là "Meta Business Suite", không mang số (đo 2026-11-30),
-    // nên badge phải đọc DOM theo luật riêng — bizInboxUnread(). Phase 3 cho main.js bỏ qua
-    // nhánh page-title-updated khi thấy cờ này, nếu không mỗi lần title đổi là badge về null.
+    // nên badge phải đọc DOM theo luật riêng — bizInboxUnread(). Kênh mang cờ này PHẢI bỏ
+    // qua nhánh page-title-updated, nếu không mỗi lần title đổi là badge về null dù còn tin.
     unreadRule: 'bizInbox',
     // Cố tình rỗng: chưa đo selector nào của Business Suite, mà ẩn sai tệ hơn không ẩn
     // (docs/ui-discipline.md). Muốn ẩn menu thì phải soi DOM thật trước.
@@ -250,6 +250,23 @@ function bizInboxUnread (snapshot, prev) {
 }
 
 /**
+ * Số chưa đọc từ một sự kiện `page-title-updated`, theo `unreadRule` của kênh.
+ *
+ * Tách khỏi main.js để selftest chốt được bẫy: title của Business Suite là chuỗi tĩnh
+ * "Meta Business Suite", đi qua unreadFromTitle thành null — badge về 0 mỗi lần title đổi
+ * trong khi tin vẫn còn. Kênh `bizInbox` chỉ được giữ `prev` ở đây; giá trị thật do vòng
+ * poll DOM cập nhật.
+ *
+ * @param {any} service
+ * @param {string} title document.title hiện tại
+ * @param {string|null} prev giá trị badge đang giữ
+ */
+function titleUnread (service, title, prev) {
+  if (service.unreadRule === 'bizInbox') return prev ?? null
+  return service.unreadRule === 'facebook' ? messengerUnread(title, prev) : unreadFromTitle(title)
+}
+
+/**
  * Kênh nào đang bật. `universe` là danh sách khả dụng (từ FBMESS_SERVICES); prefs chỉ
  * bật/tắt TRONG đó.
  *
@@ -270,4 +287,4 @@ function railVisible (enabledCount, collapsed) {
   return enabledCount > 1 && !collapsed
 }
 
-module.exports = { SERVICES, INTERNAL_HOSTS, isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, bizInboxUnread, resolveEnabled, railVisible }
+module.exports = { SERVICES, INTERNAL_HOSTS, isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, bizInboxUnread, titleUnread, resolveEnabled, railVisible }
