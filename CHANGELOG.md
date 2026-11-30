@@ -4,7 +4,7 @@ Mỗi bản phát hành là một GitHub Release `electron-b<số build>`, số 
 (`git rev-list --count HEAD`). `release-electron.sh` lấy mục trên cùng của file này làm
 release notes, nên **viết mục mới trước khi release**.
 
-## b81 — 2026-11-30
+## b85 — 2026-11-30
 
 ### Thêm
 
@@ -21,8 +21,13 @@ release notes, nên **viết mục mới trước khi release**.
   `Meta Business Suite`, không mang số (đo 2026-11-30), nên app đọc DOM: mỗi 5 giây `main.js`
   lấy text `[role="status"]` của tab Messenger và tab Facebook comments trong hộp thư rồi cộng
   lại (hàm thuần `bizInboxUnread`). Instagram và WhatsApp không được đếm. Rời khỏi hộp thư sang
-  Bài viết hay Quảng cáo thì tab biến mất và badge giữ số cũ, không về 0. Đoạn JS chỉ trả
-  `pathname` và text status, không đọc nội dung tin và không ghi log.
+  Bài viết hay Quảng cáo thì tab biến mất và badge giữ số cũ, không về 0.
+
+  Dữ liệu hội thoại không rời renderer: hàm `bizTabSnapshot` lọc hai tab ngay trong trang,
+  nên pathname của link từng hội thoại (chứa mã hội thoại của khách) không bao giờ được trả
+  về main process. Đoạn JS chỉ trả `pathname` của hai tab và text status, không đọc nội dung
+  tin và không ghi log. Trước đó `main.js` nhận cả link hội thoại rồi mới lọc; audit r1 bắt
+  được chỗ này và `selftest.js` giờ có cổng bảo đảm hàm tự chứa (serialize sang trang được).
 
   Người dùng đã kiểm trên máy thật: tab Messenger hiện `N new` khi có tin chưa đọc, và badge
   cập nhật cả khi đang xem kênh khác hoặc cửa sổ ẩn, nên không cần `backgroundThrottling: false`.
@@ -30,6 +35,10 @@ release notes, nên **viết mục mới trước khi release**.
 ### Ghi chú
 
 - **Máy đã có `prefs.json` phải bật Fanpage một lần** trong menu **Kênh**: kênh mới không tự bật.
+  README mục **Bật/tắt kênh** nay ghi rõ điều này.
+- `electron/preview-rail.js` vẽ thêm rail 5 kênh (`/tmp/rail-{light,dark}-{1,2,4,5}.png`), nên
+  glyph Fanpage soi được bằng công cụ của repo. `electron/README.md` bỏ hai chỗ lệch có từ
+  trước (`Services.swift`, câu "Ra hai thứ").
 - Hạn chế mới (README, mục **Hạn chế đã biết**, số 8 và 9): số của Fanpage đọc từ DOM nên có thể
   sai hoặc đứng im khi Meta đổi giao diện; Business Suite tự mở cuộc hội thoại trên cùng khi
   trang tải, tin đó coi như đã đọc và không vào badge.

@@ -219,9 +219,13 @@ Title của Business Suite luôn là `Meta Business Suite`, không mang số, n�
 `unreadRule: 'bizInbox'` và đọc DOM:
 
 - `main.js` poll 5 giây (`setInterval` + `executeJavaScript`) trong `makeServiceView`, kể cả
-  khi view bị ẩn. Đoạn JS chỉ trả `pathname` của tab hộp thư và text `[role="status"]` của
-  nó, không đọc nội dung tin hay tên khách, không ghi log. Interval bị `clearInterval` ở
-  `wc.on('destroyed')` khi tắt kênh.
+  khi view bị ẩn. Đoạn JS là `bizTabSnapshot(document, BIZ_TABS)` (`services.js`), main
+  serialize bằng `toString()` rồi chạy trong trang. Hàm lọc hai tab ngay trong trang và chỉ
+  trả `pathname` của chúng cùng text `[role="status"]`: pathname của link hội thoại chứa mã
+  hội thoại của khách, nên không được rời renderer. Không đọc nội dung tin hay tên khách,
+  không ghi log. Vì chạy ở hai nơi, hàm phải tự chứa (không tham chiếu `BIZ_TABS`,
+  `statusCount`… ở module scope); `selftest.js` có cổng chặn việc đó. Interval bị
+  `clearInterval` ở `wc.on('destroyed')` khi tắt kênh.
 - `bizInboxUnread(snapshot, prev)` cộng số đứng đầu status của hai tab `messenger` và
   `facebook` (`"2 new "` → 2). Instagram và WhatsApp không được đếm. Không thấy tab nào
   (đang ở Bài viết, Quảng cáo…) thì giữ `prev`, không về 0.
@@ -239,7 +243,8 @@ electron/
   main.js             process chính: window, rail, view mỗi kênh, tray, menu, link policy
   prefs.js            đọc/ghi prefs.json (kênh nào bật, rail có ẩn tay)
   services.js         nguồn duy nhất định nghĩa kênh — url, surface, hideRules, và các hàm đếm
-                      chưa đọc thuần (unreadFromTitle, messengerUnread, bizInboxUnread, titleUnread)
+                      chưa đọc thuần (unreadFromTitle, messengerUnread, bizTabSnapshot, bizInboxUnread,
+                      titleUnread)
   image-menu.js       luật menu chuột phải trên ảnh — dựng hay không, lưu được không, tên file
   rail.html           rail: tile màu bệt + glyph SVG đơn sắc
   rail-preload.js     bridge click tile → main
