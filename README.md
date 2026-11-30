@@ -1,6 +1,7 @@
 # 4Message
 
-Client chat cho macOS: **Messenger, Instagram DM, Threads, Zalo** trong một cửa sổ. Electron
+Client chat cho macOS: **Messenger, Instagram DM, Threads, Zalo, Fanpage** (hộp thư Meta
+Business Suite ở `business.facebook.com/latest/inbox`) trong một cửa sổ. Electron
 (Blink), mỗi kênh một `WebContentsView`. Thay thế Franz: nhẹ hơn, mở lại tức thì, không
 quảng cáo Pro.
 
@@ -25,6 +26,16 @@ khoá tài khoản. Đánh đổi: memory là của web app, không sửa đư�
 ```
 
 Chi tiết từng bước và lý do thứ tự: `electron/README.md`.
+
+Repo nằm trên ổ disk image có cờ `quarantine` (`mount` in ra `quarantine`) thì app build ra
+cũng bị Gatekeeper chặn, gỡ `xattr` trên `.app` trong ổ đó không đủ. Chạy thử bằng cách copy
+sang ổ thường:
+
+```bash
+ditto 4Message.app /tmp/4message-dev/4Message.app
+xattr -dr com.apple.quarantine /tmp/4message-dev/4Message.app
+open /tmp/4message-dev/4Message.app
+```
 
 ## Phát hành và cài
 
@@ -98,7 +109,7 @@ cert thì chỉ cần thêm bước vào `release-electron.sh`.
 
 | Thao tác | Kết quả |
 | --- | --- |
-| Click tile trên rail / `⌘1`–`⌘4` | Đổi kênh |
+| Click tile trên rail / `⌘1`–`⌘5` | Đổi kênh; số theo thứ tự kênh đang bật |
 | Menu **Kênh** (thanh menu + tray) | Bật/tắt từng kênh |
 | `⌘0` | Ẩn/hiện cột kênh. Nhớ qua lần chạy sau |
 | `⌘⇧M` | Hiện/ẩn cửa sổ (global, chạy được khi app đang ẩn) |
@@ -138,7 +149,7 @@ bằng `process.kill(pid, 0)` chứ không bằng đo footprint: bmalloc trả p
 footprint từng làm số liệu vô nghĩa.
 
 **Đánh đổi: kênh tắt không báo tin nữa**, và bật lại phải load lại. Vì vậy `⌘0` tách rời —
-nó chỉ ẩn cột, cả bốn kênh vẫn sống và vẫn báo tin.
+nó chỉ ẩn cột, cả năm kênh vẫn sống và vẫn báo tin.
 
 Không cho tắt kênh cuối cùng: cửa sổ rỗng không có đường thoát bằng chuột. Menu item bị
 disable chứ không im lặng bỏ qua.
@@ -150,7 +161,7 @@ tất cả), không crash.
 
 | Biến | Tác dụng |
 | --- | --- |
-| `FBMESS_SERVICES` | Chọn và sắp thứ tự kênh, ví dụ `messenger,instagram`. Id lạ bị bỏ |
+| `FBMESS_SERVICES` | Chọn và sắp thứ tự kênh, ví dụ `messenger,fanpage`. Id lạ bị bỏ |
 | `FBMESS_KEEP_FB_CHROME` | `1` = không inject CSS ẩn chrome. Dùng để A/B khi nghi rule phá layout |
 | `FBMESS_ARCH` | `arm64` (mặc định) hoặc `universal`. Chỉ ảnh hưởng lúc build |
 | `NPM_CACHE` | Thư mục npm cache. Chỉ ảnh hưởng lúc build |
@@ -274,6 +285,10 @@ Chi tiết quyết định: `plans/2026-08-06-icon-4-dots/design.md`.
    origin; nếu vỡ thì log `quyền BỊ TỪ CHỐI:` sẽ chỉ ra lý do.
 6. `⌘⇧M` có thể trùng hotkey app khác.
 7. Voice/video call chưa kiểm tra thực tế.
+8. **Số chưa đọc của Fanpage đọc từ DOM** — text `[role="status"]` của tab hộp thư. Meta đổi
+   giao diện thì badge có thể sai hoặc đứng im, không báo lỗi.
+9. **Business Suite tự mở cuộc hội thoại trên cùng khi trang tải** — tin đó coi như đã đọc,
+   không vào badge.
 
 ## Vì sao Electron chứ không phải WKWebView
 
