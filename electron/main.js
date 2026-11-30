@@ -12,8 +12,8 @@ const {
 const path = require('path')
 const fs = require('fs')
 const {
-  SERVICES, isInternal, isSurface, resolveServices, bizInboxUnread, titleUnread,
-  resolveEnabled, railVisible,
+  SERVICES, isInternal, isSurface, resolveServices, bizInboxUnread, bizTabSnapshot,
+  BIZ_TABS, titleUnread, resolveEnabled, railVisible,
 } = require('./services')
 const {
   COPY_LABEL, SAVE_LABEL, MIN_IMAGE_SIDE, RESTORE_JS,
@@ -325,14 +325,11 @@ function makeServiceView (service) {
       if (!rt) return
       try {
         // Chỉ trả pathname của tab và text [role="status"] — không đọc nội dung tin, tên
-        // khách hay asset_id, và không ghi log (REQ-010). executeJavaScript trả mảng object
-        // thuần, không cần JSON.stringify trong trang.
-        const snapshot = await wc.executeJavaScript(`[
-          ...document.querySelectorAll('a[href^="/latest/inbox/"]')
-        ].map(a => ({
-          path: new URL(a.href).pathname,
-          status: (a.querySelector('[role="status"]')?.textContent) || '',
-        }))`)
+        // khách hay asset_id, và không ghi log (REQ-010). Lọc NGAY TRONG TRANG: pathname của
+        // link hội thoại chứa mã hội thoại của khách, nên nó không được rời renderer dù main
+        // có bỏ đi ngay sau đó. Hàm thuần để selftest gọi thẳng; serialize bằng toString()
+        // như liftCoversAt.
+        const snapshot = await wc.executeJavaScript(`(${bizTabSnapshot})(document, ${JSON.stringify(BIZ_TABS)})`)
         const next = bizInboxUnread(snapshot, rt.unread)
         if (next === rt.unread) return
         rt.unread = next

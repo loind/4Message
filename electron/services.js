@@ -218,6 +218,31 @@ function messengerUnread (title, prev) {
 // thoại `/latest/inbox/messenger/123` không phải tab.
 const BIZ_TABS = ['/latest/inbox/messenger', '/latest/inbox/facebook']
 
+/**
+ * Snapshot tab đọc TỪ TRONG TRANG: chỉ phần tử mang pathname của hai tab mới được trả về
+ * main. `a[href^="/latest/inbox/"]` khớp cả link từng hội thoại, và pathname của chúng
+ * chứa mã hội thoại của khách — dữ liệu đó không được rời renderer, kể cả khi main lọc bỏ
+ * ngay sau đó và không ai ghi log (REQ-010). Vì vậy `continue` phải đứng TRƯỚC khi đọc
+ * `[role="status"]`, và bỏ `/` cuối ngay tại đây cho khớp dạng path của bizInboxUnread.
+ *
+ * TỰ CHỨA như liftCoversAt (image-menu.js): main serialize bằng toString() rồi chạy trong
+ * renderer, nên tham chiếu module scope (BIZ_TABS…) sẽ `undefined` ở đó — selftest có cổng
+ * chặn. `tabs` được truyền vào thay vì đóng gói hằng, để luật tab vẫn một nguồn.
+ *
+ * @param {Document} doc trang Business Suite (stub được trong selftest)
+ * @param {string[]} tabs pathname của tab cần giữ, thường là BIZ_TABS
+ * @returns {{path: string, status: string}[]}
+ */
+function bizTabSnapshot (doc, tabs) {
+  const out = []
+  for (const a of doc.querySelectorAll('a[href^="/latest/inbox/"]')) {
+    const path = new URL(a.href).pathname.replace(/\/$/, '')
+    if (!tabs.includes(path)) continue
+    out.push({ path, status: (a.querySelector('[role="status"]')?.textContent) || '' })
+  }
+  return out
+}
+
 /** Con số đứng đầu status của tab: `"2 new "` → 2, `"9+ new"` → 9, `"new"` → 0. */
 function statusCount (status) {
   const m = /^\d+/.exec(status || '')
@@ -287,4 +312,4 @@ function railVisible (enabledCount, collapsed) {
   return enabledCount > 1 && !collapsed
 }
 
-module.exports = { SERVICES, INTERNAL_HOSTS, isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, bizInboxUnread, titleUnread, resolveEnabled, railVisible }
+module.exports = { SERVICES, INTERNAL_HOSTS, isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, bizInboxUnread, bizTabSnapshot, BIZ_TABS, titleUnread, resolveEnabled, railVisible }

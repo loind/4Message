@@ -1,7 +1,7 @@
 // Check logic thuần, không cần GUI/mạng/login — build-electron.sh gọi làm cổng build.
 // Chỉ giữ những case đã từng sai thật, không test getter.
 const assert = require('assert')
-const { isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, bizInboxUnread, titleUnread, SERVICES } = require('./services')
+const { isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, bizInboxUnread, bizTabSnapshot, BIZ_TABS, titleUnread, SERVICES } = require('./services')
 
 const messenger = SERVICES.find(s => s.id === 'messenger')
 const instagram = SERVICES.find(s => s.id === 'instagram')
@@ -126,6 +126,61 @@ assert.strictEqual(bizInboxUnread([tab('/latest/inbox/facebook/', '2 new')], '4'
 assert.strictEqual(bizInboxUnread([tab('/latest/inbox/messenger', '2 new '), tab('/latest/inbox/messenger', '1 new ')], null), '2')
 // `9+` là trần hiển thị của trang, không phải chuỗi để Number() ra NaN.
 assert.strictEqual(bizInboxUnread([tab('/latest/inbox/facebook', '9+ new')], null), '9')
+
+// --- Snapshot lọc NGAY TRONG TRANG (REQ-010, audit r1 #1). Hàm tự chứa, main serialize
+// sang renderer như liftCoversAt. Pathname của link hội thoại chứa mã hội thoại của khách,
+// nên nó không được rời renderer dù main có bỏ đi sau đó.
+// Stub DOM: selector phải đúng cái đã đo; chỉ tab mới được đọc [role="status"] — link khác
+// mà bị đọc status thì ném, đúng thứ cần chặn.
+const inboxDoc = (...links) => ({
+  querySelectorAll: sel => {
+    assert.strictEqual(sel, 'a[href^="/latest/inbox/"]')
+    return links
+  },
+})
+const tabLink = (path, status) => ({
+  href: 'https://business.facebook.com' + path,
+  querySelector: sel => {
+    assert.strictEqual(sel, '[role="status"]')
+    return status == null ? null : { textContent: status }
+  },
+})
+const linkOnly = path => ({
+  href: 'https://business.facebook.com' + path,
+  querySelector: () => { throw new Error(`đọc status của ${path}: không phải tab`) },
+})
+
+// Trộn 2 tab + 3 tab khác + 1 link hội thoại: chỉ 2 tab rời renderer, đúng thứ tự tài liệu.
+assert.deepStrictEqual(bizTabSnapshot(inboxDoc(
+  tabLink('/latest/inbox/messenger', '2 new '),
+  linkOnly('/latest/inbox/messenger/123'),
+  tabLink('/latest/inbox/instagram_direct', '5 new'),
+  tabLink('/latest/inbox/wec', '5 new'),
+  tabLink('/latest/inbox/all', '5 new'),
+  tabLink('/latest/inbox/facebook', '1 new '),
+), BIZ_TABS), [
+  { path: '/latest/inbox/messenger', status: '2 new ' },
+  { path: '/latest/inbox/facebook', status: '1 new ' },
+])
+// `/` cuối bị bỏ như bizInboxUnread; tab không có [role="status"] thì status rỗng.
+assert.deepStrictEqual(bizTabSnapshot(inboxDoc(
+  tabLink('/latest/inbox/facebook/', null),
+), BIZ_TABS), [{ path: '/latest/inbox/facebook', status: '' }])
+// Không có tab nào (đang ở mục Bài viết) → mảng rỗng, để bizInboxUnread giữ prev.
+assert.deepStrictEqual(bizTabSnapshot(inboxDoc(linkOnly('/latest/inbox/messenger/9')), BIZ_TABS), [])
+// Ghép hai lớp: snapshot đã lọc đi qua bizInboxUnread vẫn ra tổng đúng.
+assert.strictEqual(bizInboxUnread(bizTabSnapshot(inboxDoc(
+  tabLink('/latest/inbox/messenger', '2 new '),
+  tabLink('/latest/inbox/facebook', '1 new '),
+  linkOnly('/latest/inbox/facebook/77'),
+), BIZ_TABS), null), '3')
+// CỔNG CHẶN: hàm chạy ở hai nơi — selftest gọi trực tiếp, main serialize bằng toString()
+// để chạy trong trang. Tham chiếu module scope sẽ `undefined` ở nơi thứ hai, snapshot thành
+// rỗng và badge kẹt prev vĩnh viễn mà không có lỗi nào in ra.
+for (const name of ['BIZ_TABS', 'statusCount', 'bizInboxUnread', 'SERVICES']) {
+  assert.ok(!new RegExp('\\b' + name + '\\b').test(bizTabSnapshot.toString()),
+    `bizTabSnapshot phải tự chứa: đang tham chiếu ${name} ở module scope`)
+}
 
 // --- Định tuyến badge từ page-title-updated. Title của Business Suite luôn là "Meta
 // Business Suite", không mang số: đọc nó là xoá badge mỗi lần title đổi dù tin vẫn còn, nên
