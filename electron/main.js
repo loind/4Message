@@ -12,8 +12,8 @@ const {
 const path = require('path')
 const fs = require('fs')
 const {
-  SERVICES, isInternal, isSurface, resolveServices, bizInboxUnread, bizTabSnapshot,
-  BIZ_TABS, titleUnread, resolveEnabled, railVisible,
+  SERVICES, isInternal, isSurface, resolveServices, DOM_UNREAD, titleUnread, resolveEnabled,
+  railVisible,
 } = require('./services')
 const {
   COPY_LABEL, SAVE_LABEL, MIN_IMAGE_SIDE, RESTORE_JS,
@@ -306,40 +306,39 @@ function makeServiceView (service) {
   })
   const wc = view.webContents
 
-  wc.on('page-title-updated', (_e, title) => {
+  // Kênh đếm bằng DOM (Messenger, Fanpage): title không cho số đúng — xem DOM_UNREAD. Poll
+  // 5 giây từ main thay vì MutationObserver trong preload, để luật đếm nằm ở hàm thuần test
+  // được. Chạy cả khi view bị ẩn: Dock phải báo tin dù đang xem kênh khác.
+  const domUnread = DOM_UNREAD[service.unreadRule]
+  const pollUnread = async () => {
     const rt = runtimes.find(r => r.view === view)
     if (!rt) return
-    // Title của Business Suite không mang số: titleUnread giữ prev cho kênh bizInbox, nên
-    // nhánh này không bao giờ xoá badge của Fanpage. Giá trị thật do vòng poll bên dưới đọc.
+    try {
+      // Đoạn JS lọc NGAY TRONG TRANG và chỉ trả con số hoặc pathname tab — tên, nội dung tin
+      // và mã hội thoại không rời renderer, không ghi log (REQ-010).
+      const next = domUnread.next(await wc.executeJavaScript(domUnread.js), rt.unread)
+      if (next === rt.unread) return
+      rt.unread = next
+      pushRailState()
+      updateBadge()
+    } catch {
+      // Trang đang điều hướng hoặc view vừa đóng: executeJavaScript ném. Giữ prev — truyền
+      // null vào next là tự biến "chưa biết" thành "đã đọc hết".
+    }
+  }
+
+  wc.on('page-title-updated', (_e, title) => {
+    // Title đổi thường là có tin mới hoặc vừa đọc: đọc DOM ngay, khỏi chờ tới nhịp poll.
+    if (domUnread) return pollUnread()
+    const rt = runtimes.find(r => r.view === view)
+    if (!rt) return
     rt.unread = titleUnread(service, title, rt.unread)
     pushRailState()
     updateBadge()
   })
 
-  // Badge hộp thư Business Suite: title không mang số nên phải đọc DOM. Poll 5 giây từ main
-  // thay vì MutationObserver trong preload, để luật đếm nằm ở hàm thuần test được. Chạy cả
-  // khi view bị ẩn: Dock phải báo tin dù đang xem kênh khác.
-  if (service.unreadRule === 'bizInbox') {
-    const timer = setInterval(async () => {
-      const rt = runtimes.find(r => r.view === view)
-      if (!rt) return
-      try {
-        // Chỉ trả pathname của tab và text [role="status"] — không đọc nội dung tin, tên
-        // khách hay asset_id, và không ghi log (REQ-010). Lọc NGAY TRONG TRANG: pathname của
-        // link hội thoại chứa mã hội thoại của khách, nên nó không được rời renderer dù main
-        // có bỏ đi ngay sau đó. Hàm thuần để selftest gọi thẳng; serialize bằng toString()
-        // như liftCoversAt.
-        const snapshot = await wc.executeJavaScript(`(${bizTabSnapshot})(document, ${JSON.stringify(BIZ_TABS)})`)
-        const next = bizInboxUnread(snapshot, rt.unread)
-        if (next === rt.unread) return
-        rt.unread = next
-        pushRailState()
-        updateBadge()
-      } catch {
-        // Trang đang điều hướng hoặc view vừa đóng: executeJavaScript ném. Giữ prev — truyền
-        // null vào bizInboxUnread là tự biến "chưa biết" thành "đã đọc hết".
-      }
-    }, 5000)
+  if (domUnread) {
+    const timer = setInterval(pollUnread, 5000)
     // Tắt kênh gọi webContents.close(); interval còn sống sẽ gọi vào webContents đã chết.
     wc.on('destroyed', () => clearInterval(timer))
   }

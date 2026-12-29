@@ -27,9 +27,9 @@ const SERVICES = [
       { host: 'messenger.com' },
       { host: 'm.me' },
     ],
-    // Badge phải đọc theo luật riêng của facebook.com — xem messengerUnread(). Cờ này gắn
-    // với SURFACE, không với kênh: đổi url về messenger.com thì bỏ nó đi, title bên đó chỉ
-    // đếm tin nhắn nên unreadFromTitle dùng thẳng được.
+    // Badge đếm dòng chưa đọc trong thread list — xem chatListUnread(); title facebook.com
+    // cộng cả thông báo chuông. Cờ này gắn với SURFACE, không với kênh: đổi url về
+    // messenger.com thì phải đo lại title bên đó.
     unreadRule: 'facebook',
     hideRules: [
       ['tab bar', '[role="navigation"]:has(a[href^="/marketplace/"])'],
@@ -174,7 +174,7 @@ function resolveServices (raw) {
  * Số chưa đọc từ đầu document.title: `"(3) Chats · Messenger"` → `"3"`.
  *
  * Đúng cho messenger.com / instagram.com — nơi title chỉ đếm tin nhắn. KHÔNG đúng cho
- * facebook.com: xem messengerUnread().
+ * facebook.com: xem chatListUnread().
  */
 function unreadFromTitle (title) {
   if (!title || !title.startsWith('(')) return null
@@ -186,30 +186,48 @@ function unreadFromTitle (title) {
 }
 
 /**
- * Số tin nhắn chưa đọc trên surface `facebook.com/messages`.
+ * Số hội thoại chưa đọc trong thread list `facebook.com/messages`, đọc TỪ TRONG TRANG.
  *
- * `(N)` trong title CHỈ đếm tin nhắn, không cộng thông báo Facebook — đo 2026-08-08: title
- * `"(1) Messenger | Facebook"` trong khi chuông mang 6 thông báo và thread list có đúng 1
- * dòng "Unread message". Cộng vào thì title đã phải là `(7)`.
+ * Không dùng title: `(N)` trên facebook.com đã đổi nghĩa ít nhất một lần. Đo 2026-08-08 nó
+ * chỉ đếm tin nhắn (title `(1)`, chuông 6). Đo 2026-12-29 nó là chuông + hội thoại chưa
+ * đọc: title `(3)` khi chuông 3 và 0 chat; tin mới đến → `(4)`, chuông vẫn 3; mở chuông →
+ * phần đó mất. Đọc title là thông báo chuông lên Dock. Trừ số chuông cũng không được: b73
+ * đã trừ khi title chỉ đếm tin nhắn, badge ra âm rồi mất trong khi còn tin.
  *
- * b73 từng trừ số chuông khỏi `(N)` vì đọc nhầm một trùng hợp trong 3 mẫu đo thành nhân
- * quả, làm badge ra âm rồi biến mất trong khi vẫn còn tin chưa đọc. Đừng lặp: muốn khẳng
- * định title gộp thêm thứ gì thì phải bắt được ca title tăng KHI CHỈ có thứ đó thay đổi.
+ * Mỗi dòng chưa đọc có một div ẩn cho screen reader (clip 0, rộng 1px) với text đúng
+ * `"Unread message:"`; dòng đã đọc không có. Chỉ trả về con số — tên và nội dung tin không
+ * rời renderer.
  *
- * Cái title thật sự bẫy là chỗ khác: Facebook nhấp nháy title mỗi 2 giây sang
- * `"Ai đó messaged you"` rồi quay lại. Dạng đó không mang số; đọc thẳng thì badge chớp
- * N→0→N→0 suốt thời gian còn tin chưa đọc. Nó nghĩa là "chưa biết", không phải "đã đọc
- * hết" — chỉ title nghỉ (`"Messenger | Facebook"`) mới là bằng chứng hết tin.
+ * Chỉ đếm được dòng đang render (danh sách ảo hoá, ~14 dòng đầu). Hội thoại chưa đọc luôn
+ * nổi lên đầu nên đủ dùng.
  *
- * @param {string} title document.title hiện tại
- * @param {string|null} prev giá trị badge đang giữ, dùng khi title không kết luận được
+ * TỰ CHỨA như bizTabSnapshot: main serialize bằng toString() rồi chạy trong renderer.
+ *
+ * @param {Document} doc trang facebook.com/messages (stub được trong selftest)
+ * @returns {number|null} null khi không có thread list (đang tải, chưa đăng nhập)
  */
-function messengerUnread (title, prev) {
-  const total = unreadFromTitle(title)
-  // Chỉ dạng flash mới được giữ giá trị cũ. Mọi title khác (kể cả title nghỉ) là bằng chứng
-  // đã đọc hết — nhận nhầm ở đây thì badge kẹt số cũ vĩnh viễn.
-  if (total === null) return / messaged /i.test(title || '') ? (prev ?? null) : null
-  return total
+function chatListUnread (doc) {
+  const grid = doc.querySelector('[role="grid"][aria-label="Chats"]')
+  if (!grid) return null
+  let n = 0
+  for (const row of grid.querySelectorAll('[role="row"]')) {
+    const marks = row.querySelectorAll('div')
+    if ([...marks].some(d => d.childElementCount === 0 && d.textContent === 'Unread message:')) n++
+  }
+  return n
+}
+
+/**
+ * Badge Messenger từ kết quả chatListUnread. Không thấy thread list là "chưa biết", không
+ * phải "đã đọc hết": giữ `prev`, cùng luật với bizInboxUnread.
+ *
+ * @param {number|null} count
+ * @param {string|null} prev giá trị badge đang giữ
+ */
+function messengerUnread (count, prev) {
+  if (count == null) return prev ?? null
+  // 0 phải là null: chuỗi '0' vẽ badge 0 trên Dock.
+  return count ? String(count) : null
 }
 
 // Hai tab hộp thư Business Suite được đếm: tin nhắn Messenger + bình luận Facebook. Instagram
@@ -275,20 +293,28 @@ function bizInboxUnread (snapshot, prev) {
 }
 
 /**
+ * Kênh có `unreadRule` đếm badge bằng DOM: `js` là đoạn main chạy trong trang bằng
+ * executeJavaScript, `next(snapshot, prev)` quy kết quả ra badge.
+ */
+const DOM_UNREAD = {
+  facebook: { js: `(${chatListUnread})(document)`, next: messengerUnread },
+  bizInbox: { js: `(${bizTabSnapshot})(document, ${JSON.stringify(BIZ_TABS)})`, next: bizInboxUnread },
+}
+
+/**
  * Số chưa đọc từ một sự kiện `page-title-updated`, theo `unreadRule` của kênh.
  *
- * Tách khỏi main.js để selftest chốt được bẫy: title của Business Suite là chuỗi tĩnh
- * "Meta Business Suite", đi qua unreadFromTitle thành null — badge về 0 mỗi lần title đổi
- * trong khi tin vẫn còn. Kênh `bizInbox` chỉ được giữ `prev` ở đây; giá trị thật do vòng
- * poll DOM cập nhật.
+ * Tách khỏi main.js để selftest chốt được bẫy: kênh đếm bằng DOM chỉ được giữ `prev` ở
+ * đây. Title của Business Suite là chuỗi tĩnh, title facebook.com cộng cả thông báo chuông
+ * — đọc chúng là badge về 0 hoặc đếm sai mỗi lần title đổi.
  *
  * @param {any} service
  * @param {string} title document.title hiện tại
  * @param {string|null} prev giá trị badge đang giữ
  */
 function titleUnread (service, title, prev) {
-  if (service.unreadRule === 'bizInbox') return prev ?? null
-  return service.unreadRule === 'facebook' ? messengerUnread(title, prev) : unreadFromTitle(title)
+  if (DOM_UNREAD[service.unreadRule]) return prev ?? null
+  return unreadFromTitle(title)
 }
 
 /**
@@ -312,4 +338,4 @@ function railVisible (enabledCount, collapsed) {
   return enabledCount > 1 && !collapsed
 }
 
-module.exports = { SERVICES, INTERNAL_HOSTS, isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, bizInboxUnread, bizTabSnapshot, BIZ_TABS, titleUnread, resolveEnabled, railVisible }
+module.exports = { SERVICES, INTERNAL_HOSTS, isInternal, isSurface, resolveServices, unreadFromTitle, chatListUnread, messengerUnread, bizInboxUnread, bizTabSnapshot, BIZ_TABS, DOM_UNREAD, titleUnread, resolveEnabled, railVisible }

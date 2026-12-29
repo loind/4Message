@@ -4,6 +4,22 @@ Mỗi bản phát hành là một GitHub Release `electron-b<số build>`, số 
 (`git rev-list --count HEAD`). `release-electron.sh` lấy mục trên cùng của file này làm
 release notes, nên **viết mục mới trước khi release**.
 
+## b89 — 2026-12-29
+
+### Sửa
+
+- **Badge Messenger không còn đếm thông báo ở quả chuông.** Title `facebook.com/messages`
+  giờ cộng cả số thông báo Facebook: đo 2026-12-29, title `(2)` khi chuông có 2 và không có
+  chat nào chưa đọc, mở chuông thì số mất; có tin mới thì title tăng 1, chuông giữ nguyên.
+  Lần đo 2026-08-08 title chỉ đếm tin nhắn — Facebook đã đổi. App thôi đọc title cho
+  Messenger và đếm dòng chat chưa đọc trong thread list (div ẩn `Unread message:` mà
+  Facebook đặt cho screen reader), poll 5 giây và đọc ngay khi title đổi, cùng cơ chế với
+  badge Fanpage. Không trừ số chuông khỏi title: b73 đã làm thế và badge ra âm khi title đổi
+  nghĩa. Chỉ con số rời trang, không đọc tên hay nội dung tin.
+
+  Badge Messenger giờ là số **hội thoại** chưa đọc. Facebook để giao diện tiếng Việt thì chữ
+  ẩn khác và badge đứng ở 0 — xem Hạn chế đã biết trong README.
+
 ## b87 — 2026-11-30 (beta, nhánh `feat/fanpage-inbox`)
 
 ### Thêm

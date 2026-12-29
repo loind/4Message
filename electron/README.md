@@ -185,7 +185,7 @@ desktop trống, không soi bằng mắt được.
 | `⌘W` / nút đóng | **Ẩn** cửa sổ, app vẫn chạy → lần sau mở tức thì |
 | `⌘Q` | Thoát thật |
 | Chuột phải vào ảnh | **Copy ảnh** / **Lưu ảnh…** (Save panel, mặc định `~/Downloads`) |
-| Badge Dock + số cạnh icon menu bar | Tổng tin chưa đọc của các kênh đang bật. Bốn kênh đầu đọc từ title; Fanpage đọc DOM (xem **Badge Fanpage**) |
+| Badge Dock + số cạnh icon menu bar | Tổng tin chưa đọc của các kênh đang bật. Instagram, Threads, Zalo đọc từ title; Messenger và Fanpage đọc DOM (xem **Badge đọc DOM**) |
 
 ## Session
 
@@ -213,25 +213,37 @@ prefs chỉ bật/tắt trong đó.
 Kiểm bằng `--probe-toggle` và `--probe-prefs` — xem mục **Kiểm tra** ở trên, kèm ràng buộc
 thứ tự chạy.
 
-## Badge Fanpage
+## Badge đọc DOM
 
-Title của Business Suite luôn là `Meta Business Suite`, không mang số, nên kênh `fanpage` có
-`unreadRule: 'bizInbox'` và đọc DOM:
+Hai kênh không lấy được số đúng từ title nên có `unreadRule` và đọc DOM:
 
-- `main.js` poll 5 giây (`setInterval` + `executeJavaScript`) trong `makeServiceView`, kể cả
-  khi view bị ẩn. Đoạn JS là `bizTabSnapshot(document, BIZ_TABS)` (`services.js`), main
-  serialize bằng `toString()` rồi chạy trong trang. Hàm lọc hai tab ngay trong trang và chỉ
-  trả `pathname` của chúng cùng text `[role="status"]`: pathname của link hội thoại chứa mã
-  hội thoại của khách, nên không được rời renderer. Không đọc nội dung tin hay tên khách,
-  không ghi log. Vì chạy ở hai nơi, hàm phải tự chứa (không tham chiếu `BIZ_TABS`,
-  `statusCount`… ở module scope); `selftest.js` có cổng chặn việc đó. Interval bị
+- **Messenger** (`unreadRule: 'facebook'`). Title `facebook.com/messages` cộng cả thông báo
+  ở quả chuông: đo 2026-12-29, title `(3)` khi chuông có 3 và không có chat nào chưa đọc; có
+  tin mới thì title thành `(4)`, chuông vẫn 3. Trước đó (đo 2026-08-08) title chỉ đếm tin
+  nhắn, nên cũng không trừ số chuông được. `chatListUnread(document)` đếm dòng trong grid
+  `[role="grid"][aria-label="Chats"]` có div ẩn text đúng `Unread message:` — Facebook đặt
+  div đó cho screen reader ở mỗi dòng chưa đọc. Chỉ đếm được dòng đang render; chat chưa đọc
+  luôn nổi lên đầu nên đủ dùng. Badge là số **hội thoại** chưa đọc.
+- **Fanpage** (`unreadRule: 'bizInbox'`). Title Business Suite luôn là `Meta Business Suite`.
+  `bizTabSnapshot(document, BIZ_TABS)` lọc hai tab hộp thư ngay trong trang và chỉ trả
+  `pathname` của chúng cùng text `[role="status"]`: pathname của link hội thoại chứa mã hội
+  thoại của khách, nên không được rời renderer. `bizInboxUnread(snapshot, prev)` cộng số đứng
+  đầu status của hai tab `messenger` và `facebook` (`"2 new "` → 2). Instagram và WhatsApp
+  không được đếm.
+
+Chung cho cả hai:
+
+- `DOM_UNREAD` trong `services.js` ghép mỗi `unreadRule` với đoạn JS chạy trong trang và hàm
+  quy ra badge. `main.js` poll 5 giây (`setInterval` + `executeJavaScript`) trong
+  `makeServiceView`, kể cả khi view bị ẩn, và đọc ngay khi title đổi. Interval bị
   `clearInterval` ở `wc.on('destroyed')` khi tắt kênh.
-- `bizInboxUnread(snapshot, prev)` cộng số đứng đầu status của hai tab `messenger` và
-  `facebook` (`"2 new "` → 2). Instagram và WhatsApp không được đếm. Không thấy tab nào
-  (đang ở Bài viết, Quảng cáo…) thì giữ `prev`, không về 0.
-- `titleUnread(service, title, prev)` quyết định nhánh `page-title-updated`: kênh `bizInbox`
-  chỉ giữ `prev`, nếu không mỗi lần title đổi là badge Fanpage về null. Hàm này nằm trong
-  `services.js` để `selftest.js` kiểm được bẫy đó.
+- Hàm chạy trong trang được serialize bằng `toString()`, nên phải tự chứa (không tham chiếu
+  module scope); `selftest.js` có cổng chặn. Chỉ con số hoặc pathname tab rời renderer —
+  không đọc nội dung tin hay tên, không ghi log.
+- Không thấy thread list hay tab hộp thư (đang tải, sang Bài viết…) thì giữ `prev`, không
+  về 0.
+- `titleUnread(service, title, prev)` cho kênh có `unreadRule` chỉ giữ `prev`, nếu không mỗi
+  lần title đổi là badge sai. Hàm này nằm trong `services.js` để `selftest.js` kiểm được.
 
 Fanpage dùng chung partition `persist:fbmess` với Messenger nên không phải đăng nhập lần hai.
 `prefs.json` có sẵn từ trước không tự bật kênh mới: bật Fanpage một lần trong menu **Kênh**.
@@ -243,8 +255,8 @@ electron/
   main.js             process chính: window, rail, view mỗi kênh, tray, menu, link policy
   prefs.js            đọc/ghi prefs.json (kênh nào bật, rail có ẩn tay)
   services.js         nguồn duy nhất định nghĩa kênh — url, surface, hideRules, và các hàm đếm
-                      chưa đọc thuần (unreadFromTitle, messengerUnread, bizTabSnapshot, bizInboxUnread,
-                      titleUnread)
+                      chưa đọc thuần (unreadFromTitle, chatListUnread, messengerUnread, bizTabSnapshot,
+                      bizInboxUnread, DOM_UNREAD, titleUnread)
   image-menu.js       luật menu chuột phải trên ảnh — dựng hay không, lưu được không, tên file
   rail.html           rail: tile màu bệt + glyph SVG đơn sắc
   rail-preload.js     bridge click tile → main

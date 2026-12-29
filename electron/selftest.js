@@ -1,7 +1,7 @@
 // Check logic thuần, không cần GUI/mạng/login — build-electron.sh gọi làm cổng build.
 // Chỉ giữ những case đã từng sai thật, không test getter.
 const assert = require('assert')
-const { isInternal, isSurface, resolveServices, unreadFromTitle, messengerUnread, bizInboxUnread, bizTabSnapshot, BIZ_TABS, titleUnread, SERVICES } = require('./services')
+const { isInternal, isSurface, resolveServices, unreadFromTitle, chatListUnread, messengerUnread, bizInboxUnread, bizTabSnapshot, BIZ_TABS, DOM_UNREAD, titleUnread, SERVICES } = require('./services')
 
 const messenger = SERVICES.find(s => s.id === 'messenger')
 const instagram = SERVICES.find(s => s.id === 'instagram')
@@ -75,23 +75,35 @@ assert.strictEqual(unreadFromTitle('(9+) Instagram'), '9+')
 assert.strictEqual(unreadFromTitle('Messenger'), null)
 assert.strictEqual(unreadFromTitle('(hi) x'), null)
 
-// Badge trên surface facebook.com. Title dưới đây giữ nguyên ĐỊNH DẠNG quan sát được trong
-// log đo 2026-08-07 (chỉ thay tên người bằng tên giả — log thật chứa PII, không đưa vào
-// repo). Định dạng mới là thứ hàm dựa vào, không phải nội dung tên.
-//
-// `(N)` chỉ đếm TIN NHẮN. b73 từng trừ số chuông thông báo khỏi đây và badge ra âm rồi
-// biến mất trong khi vẫn còn tin chưa đọc — regression đắt nhất của tính năng này.
-assert.strictEqual(messengerUnread('(3) Messenger | Facebook', null), '3')
-assert.strictEqual(messengerUnread('(1) Messenger | Facebook', null), '1')
-// Title flash 2 giây/lần: không mang số, phải GIỮ badge — đọc thành 0 là bug chớp tắt.
-assert.strictEqual(messengerUnread('Minh messaged you', '2'), '2')
-assert.strictEqual(messengerUnread('Lan messaged Nhóm bạn thân', '2'), '2')
-// Nhưng title nghỉ mới là bằng chứng đã đọc hết — nhận nhầm thì badge kẹt số cũ vĩnh viễn.
-assert.strictEqual(messengerUnread('Messenger | Facebook', '2'), null)
-assert.strictEqual(messengerUnread('Messenger', '2'), null)
-// prev chưa có gì thì flash cũng không dựng badge từ hư không.
-assert.strictEqual(messengerUnread('Minh messaged you', null), null)
-assert.strictEqual(messengerUnread('(9+) Messenger | Facebook', null), '9+')
+// --- Badge Messenger trên facebook.com: đếm dòng chưa đọc trong thread list, KHÔNG đọc
+// title. Title đã đổi nghĩa: 2026-08-08 chỉ đếm tin nhắn, 2026-12-29 là chuông + chat — đọc
+// nó là thông báo chuông lên Dock. b73 trừ số chuông khỏi title thì badge ra âm.
+// Stub DOM giữ đúng thứ đã đo: grid `Chats`, mỗi dòng chưa đọc có div lá text đúng
+// "Unread message:". Tên người trong stub là tên giả.
+const div = (text, kids = []) => ({ textContent: text + kids.map(k => k.textContent).join(''), childElementCount: kids.length })
+const chatRow = (name, unread) => {
+  const divs = [div(name), div('', [div(name)])]
+  if (unread) divs.push(div('Unread message:'))
+  return { querySelectorAll: sel => { assert.strictEqual(sel, 'div'); return divs } }
+}
+const chatsDoc = rows => ({
+  querySelector: sel => {
+    assert.strictEqual(sel, '[role="grid"][aria-label="Chats"]')
+    return rows && { querySelectorAll: s => { assert.strictEqual(s, '[role="row"]'); return rows } }
+  },
+})
+assert.strictEqual(chatListUnread(chatsDoc([chatRow('Minh', true), chatRow('Lan', false), chatRow('Nhóm', true)])), 2)
+assert.strictEqual(chatListUnread(chatsDoc([chatRow('Minh', false)])), 0)
+// Div cha chứa marker không phải lá: đếm theo textContent của cha là đếm sai.
+assert.strictEqual(chatListUnread(chatsDoc([{ querySelectorAll: () => [div('', [div('Unread message:')])] }])), 0)
+// Không có thread list (đang tải, chưa đăng nhập) là "chưa biết", không phải 0.
+assert.strictEqual(chatListUnread(chatsDoc(null)), null)
+assert.strictEqual(messengerUnread(2, null), '2')
+// 0 phải tắt badge, không vẽ "0" lên Dock.
+assert.strictEqual(messengerUnread(0, '2'), null)
+assert.strictEqual(messengerUnread(null, '2'), '2')
+assert.strictEqual(messengerUnread(null, undefined), null)
+assert.strictEqual(messenger.unreadRule, 'facebook')
 
 // --- Hộp thư Business Suite (kênh Fanpage). Định dạng status giữ đúng như đã đo:
 // `"1 new "` có dấu cách cuối, `"9+ new"` có dấu `+`. Không có PII, chỉ có số.
@@ -181,15 +193,20 @@ for (const name of ['BIZ_TABS', 'statusCount', 'bizInboxUnread', 'SERVICES']) {
   assert.ok(!new RegExp('\\b' + name + '\\b').test(bizTabSnapshot.toString()),
     `bizTabSnapshot phải tự chứa: đang tham chiếu ${name} ở module scope`)
 }
+for (const name of ['messengerUnread', 'DOM_UNREAD', 'SERVICES']) {
+  assert.ok(!new RegExp('\\b' + name + '\\b').test(chatListUnread.toString()),
+    `chatListUnread phải tự chứa: đang tham chiếu ${name} ở module scope`)
+}
+// Mọi unreadRule phải có cách đếm DOM — thiếu là kênh đó im lặng không bao giờ có badge.
+for (const s of SERVICES.filter(s => s.unreadRule)) assert.ok(DOM_UNREAD[s.unreadRule], `${s.id}: unreadRule không có trong DOM_UNREAD`)
 
-// --- Định tuyến badge từ page-title-updated. Title của Business Suite luôn là "Meta
-// Business Suite", không mang số: đọc nó là xoá badge mỗi lần title đổi dù tin vẫn còn, nên
-// kênh này phải giữ prev. Luật cũ của ba kênh kia không được đổi (REQ-014).
+// --- Định tuyến badge từ page-title-updated. Kênh đếm bằng DOM phải giữ prev: title
+// Business Suite là chuỗi tĩnh, title facebook.com cộng cả thông báo chuông. Luật của
+// Instagram/Threads/Zalo không đổi (REQ-014).
 assert.strictEqual(titleUnread(fanpage, 'Meta Business Suite', '2'), '2')
 assert.strictEqual(titleUnread(fanpage, 'Meta Business Suite', null), null)
-assert.strictEqual(titleUnread(messenger, '(3) Messenger | Facebook', null), '3')
-assert.strictEqual(titleUnread(messenger, 'Minh messaged you', '2'), '2')
-assert.strictEqual(titleUnread(messenger, 'Messenger | Facebook', '2'), null)
+assert.strictEqual(titleUnread(messenger, '(3) Messenger | Facebook', null), null)
+assert.strictEqual(titleUnread(messenger, 'Messenger | Facebook', '2'), '2')
 assert.strictEqual(titleUnread(instagram, '(5) • Instagram', null), '5')
 assert.strictEqual(titleUnread(threads, 'Threads', '3'), null)
 

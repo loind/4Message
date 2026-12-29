@@ -285,6 +285,7 @@ Chi tiết quyết định: `plans/2026-08-06-icon-4-dots/design.md`.
 2. **Kênh tắt không báo tin.** Hệ quả trực tiếp của việc hủy view để trả RAM.
 3. **Badge Instagram/Threads/Zalo đọc `document.title`** — có thể không phản ánh đúng số DM.
    Zalo đặc biệt chưa kiểm chứng được title có mang số hay không.
+   Messenger không đọc title: title `facebook.com` cộng cả thông báo ở quả chuông.
 4. **`--probe-toggle` FAIL 1 assert**: `process kênh đã tắt còn sống: ["zalo"]`. Process
    renderer của Zalo không chết sau `webContents.close()`. Lỗi có sẵn, đã kiểm chứng độc lập
    với tính năng ảnh (bỏ `zalo` khỏi `FBMESS_SERVICES` thì PASS). Chưa sửa.
@@ -298,6 +299,9 @@ Chi tiết quyết định: `plans/2026-08-06-icon-4-dots/design.md`.
    giao diện thì badge có thể sai hoặc đứng im, không báo lỗi.
 9. **Business Suite tự mở cuộc hội thoại trên cùng khi trang tải** — tin đó coi như đã đọc,
    không vào badge.
+10. **Số chưa đọc của Messenger đọc từ DOM** — đếm dòng chat có chữ ẩn `Unread message:`.
+    Badge là số hội thoại, không phải số tin. Facebook để giao diện tiếng Việt hoặc đổi DOM
+    thì badge Messenger đứng ở 0, không báo lỗi.
 
 ## Vì sao Electron chứ không phải WKWebView
 
